@@ -10,7 +10,11 @@ public record ModMetadata : IModMetadata
     public List<string>? Contributors { get; init; }
     public const string CurrentVersion = "2.1.0";
     public SemanticVersioning.Version Version { get; init; } = new(CurrentVersion);
+#if SPT5
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
+#else
     public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.5");
+#endif
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
     public string? Url { get; init; }

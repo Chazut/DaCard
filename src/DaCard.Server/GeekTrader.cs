@@ -57,7 +57,16 @@ public class GeekTrader(
         traderBase.SellCategory = [];
         if (traderBase.Insurance != null) traderBase.Insurance.Availability = false;
         if (traderBase.Repair != null) traderBase.Repair.Availability = false;
+#if SPT5
+        // SPT 5 requires the full price table from the template trader.
+        if (traderBase.LoyaltyLevels?.FirstOrDefault() is not { } level)
+        {
+            logger.Error("[DaCard] Cannot initialize Geek without Therapist's loyalty level.");
+            return false;
+        }
+#else
         var level = traderBase.LoyaltyLevels?.FirstOrDefault() ?? new TraderLoyaltyLevel();
+#endif
         level.MinLevel = 1;
         level.MinSalesSum = 0;
         level.MinStanding = 0;
