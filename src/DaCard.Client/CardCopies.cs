@@ -8,7 +8,6 @@ using EFT.InventoryLogic;
 using EFT.Trading;
 using HarmonyLib;
 using Newtonsoft.Json.Linq;
-using SPT.Reflection.Patching;
 using UnityEngine;
 
 namespace DaCard.Client
@@ -39,6 +38,7 @@ namespace DaCard.Client
 
         public static void Set(string itemId, CardStamp stamp) => Stamps[itemId] = stamp;
 
+#if !SPT5
         public static CardStamp Parse(JToken token)
         {
             if (!(token is JObject data) || !(data["c"] is JValue card) || card.Type != JTokenType.String || string.IsNullOrEmpty((string)card))
@@ -53,6 +53,7 @@ namespace DaCard.Client
             return stamp;
         }
 
+#endif
         public static Dictionary<string, object> ToUpd(CardStamp stamp)
         {
             var upd = new Dictionary<string, object> { ["c"] = stamp.Card, ["l"] = stamp.Layers };
@@ -123,6 +124,24 @@ namespace DaCard.Client
         [PatchPrefix]
         private static void Prefix(Item item, ref UnparsedData properties)
         {
+#if SPT5
+            if (item == null || properties?.JToken?.TryCast<JObject>() is not { } upd ||
+                !upd.TryGetValue(CardCopies.UpdKey, out var data))
+                return;
+            try
+            {
+                var stamp = CardJson.ParseStamp(data?.ToString());
+                if (stamp != null)
+                    CardCopies.Set(item.Id, stamp);
+                var rest = upd.DeepClone().Cast<JObject>();
+                rest.Remove(CardCopies.UpdKey);
+                properties = new UnparsedData { JToken = rest };
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogError($"Could not read card data for {item.Id}: {ex}");
+            }
+#else
             if (item == null || !(properties?.JToken is JObject upd) || !upd.TryGetValue(CardCopies.UpdKey, out var data))
                 return;
             var stamp = CardCopies.Parse(data);
@@ -130,6 +149,7 @@ namespace DaCard.Client
                 CardCopies.Set(item.Id.ToString(), stamp);
             var rest = new JObject(upd.Properties().Where(p => p.Name != CardCopies.UpdKey));
             properties = new UnparsedData { JToken = rest };
+#endif
         }
     }
 
@@ -138,17 +158,39 @@ namespace DaCard.Client
         protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(ItemDeserializer), nameof(ItemDeserializer.GetItemProperties));
 
         [PatchPostfix]
+#if SPT5
+        private static void Postfix(Item item, Il2CppSystem.Collections.Generic.Dictionary<string, Il2CppSystem.Object> __result)
+        {
+            var stamp = CardCopies.Get(item);
+            if (stamp == null || __result == null)
+                return;
+            try
+            {
+                __result[CardCopies.UpdKey] = JObject.Parse(CardJson.SerializeObject(CardCopies.ToUpd(stamp)));
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogError($"Could not write card data for {item.Id}: {ex}");
+            }
+        }
+#else
         private static void Postfix(Item item, Dictionary<string, object> __result)
         {
             var stamp = CardCopies.Get(item);
             if (stamp != null && __result != null)
                 __result[CardCopies.UpdKey] = CardCopies.ToUpd(stamp);
         }
+#endif
     }
 
     internal class CardIconHashPatch : ModulePatch
     {
+#if SPT5
+        // IL2CPP inlines HashForItem into the recursive iterator. Cache card icons by the final top-level hash.
+        protected override MethodBase GetTargetMethod() => AccessTools.DeclaredMethod(typeof(IconsHash), nameof(IconsHash.GetItemHash));
+#else
         protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(IconsHash), nameof(IconsHash.HashForItem));
+#endif
 
         [PatchPostfix]
         private static void Postfix(Item item, ref int __result)
@@ -177,7 +219,14 @@ namespace DaCard.Client
 
     internal class CardNamePatch : ModulePatch
     {
+#if SPT5
+        // EquipItemWindow inlines this call. CardEquipFilterPatch handles that caller separately.
+#pragma warning disable SPT0002
+#endif
         protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(ItemFactory), nameof(ItemFactory.BriefItemName));
+#if SPT5
+#pragma warning restore SPT0002
+#endif
 
         [PatchPostfix]
         private static void Postfix(Item item, string defaultName, ref string __result)

@@ -11,7 +11,12 @@ namespace DaCard.Client
         private static readonly int WorldId = Shader.PropertyToID("_DaCardWorld");
         private static readonly HashSet<string> Logged = new HashSet<string>();
 
+#if SPT5
+        private static readonly Camera.CameraCallback Callback = new System.Action<Camera>(OnPreCull);
+        public static void Enable() => Camera.onPreCull += Callback;
+#else
         public static void Enable() => Camera.onPreCull += OnPreCull;
+#endif
 
         private static void OnPreCull(Camera camera)
         {

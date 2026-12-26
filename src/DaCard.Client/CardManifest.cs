@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+#if !SPT5
+using Newtonsoft.Json;
+#endif
 
 #pragma warning disable CS0649
-using Newtonsoft.Json;
 
 namespace DaCard.Client
 {

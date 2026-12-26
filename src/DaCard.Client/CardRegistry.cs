@@ -4,8 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using EFT.InventoryLogic;
-using Newtonsoft.Json;
-using SPT.Common.Http;
 using TMPro;
 using UnityEngine;
 
@@ -256,7 +254,11 @@ namespace DaCard.Client
                     return null;
                 }
                 var bytes = new byte[stream.Length];
+#if SPT5
+                stream.ReadExactly(bytes);
+#else
                 stream.Read(bytes, 0, bytes.Length);
+#endif
                 var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = name, hideFlags = HideFlags.DontUnloadUnusedAsset };
                 texture.LoadImage(bytes, markNonReadable: true);
                 var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
@@ -358,6 +360,9 @@ namespace DaCard.Client
                     materials[i] = GetMaterial(card, bundleMaterial, variant, stack, foil, stamp != null && stamp.Foils.ContainsKey(FoilTypes.Picture));
                 }
                 renderer.sharedMaterials = materials;
+#if SPT5
+                CardRendererHooks.Notify(renderer);
+#endif
                 foreach (var material in materials)
                     if (material != null && !IsEdge(material))
                         CardAnimator.Attach(card, material, model);

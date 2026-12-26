@@ -6,12 +6,19 @@ using System.Runtime.CompilerServices;
 using Diz.LanguageExtensions;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 
 namespace DaCard.Client
 {
     internal class BinderInRaidError : InventoryError
     {
+#if SPT5
+        public BinderInRaidError(IntPtr pointer) : base(pointer) { }
+        public BinderInRaidError() : base(ClassInjector.DerivedConstructorPointer<BinderInRaidError>())
+        {
+            ClassInjector.DerivedConstructorBody(this);
+            ClassInjector.InvokeBaseConstructor<InventoryError>(this);
+        }
+#endif
         public override string ToString() => "Binders stay out of raids: keep them in your stash.";
 
         public override string GetLocalizedDescription() => ToString();
@@ -57,7 +64,11 @@ namespace DaCard.Client
 
         private sealed class Lookup
         {
+#if SPT5
+            public Il2CppReferenceArray<Slot> Slots;
+#else
             public Slot[] Slots;
+#endif
             public Dictionary<string, IContainer> ById;
         }
 

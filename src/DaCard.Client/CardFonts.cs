@@ -56,9 +56,15 @@ namespace DaCard.Client
         private static TMP_FontAsset Create(string id, string path, TMP_FontAsset fallback, Material template)
         {
             var font = new Font(path) { name = id };
+#if SPT5
+            if (ShaderUtilities.k_ShaderRef_MobileSDF == null && template != null &&
+                Shader.Find("TextMeshPro/Mobile/Distance Field") == null)
+                ShaderUtilities.k_ShaderRef_MobileSDF = template.shader;
+#else
             var sdfShader = typeof(ShaderUtilities).GetField("k_ShaderRef_MobileSDF", BindingFlags.NonPublic | BindingFlags.Static);
             if (sdfShader != null && sdfShader.GetValue(null) == null && template != null && Shader.Find("TextMeshPro/Mobile/Distance Field") == null)
                 sdfShader.SetValue(null, template.shader);
+#endif
 
             var asset = TMP_FontAsset.CreateFontAsset(font);
             if (asset == null)
@@ -74,7 +80,11 @@ namespace DaCard.Client
                 asset.material = material;
             }
             if (fallback != null)
+#if SPT5
+                asset.fallbackFontAssetTable = new Il2CppSystem.Collections.Generic.List<TMP_FontAsset> { fallback };
+#else
                 asset.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+#endif
             return asset;
         }
     }

@@ -190,7 +190,11 @@ namespace DaCard.Client
             var freed = Stacks.Values.Where(s => s.Idle).ToList();
             if (idle.Count == 0 && freed.Count == 0)
                 return;
+#if SPT5
+            var used = CardRendererHooks.Collect();
+#else
             var used = TexturesInUse();
+#endif
             // Freed, but something draws with it after all: stack it again
             foreach (var stack in freed.Where(s => used.Contains(s.FrontFoil) || used.Contains(s.BackFoil)))
             {
@@ -218,6 +222,9 @@ namespace DaCard.Client
             }
         }
 
+#if SPT5
+        private static readonly Il2CppSystem.Collections.Generic.List<Material> SharedMaterials = new();
+#else
         private static readonly List<Material> SharedMaterials = new List<Material>();
 
         private static readonly int LayerFoilId = Shader.PropertyToID(LayerFoil), BackFoilId = Shader.PropertyToID(BackFoil);
@@ -243,6 +250,7 @@ namespace DaCard.Client
             return used;
         }
 
+#endif
         private static float CardRoughness(GameObject model)
         {
             foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))

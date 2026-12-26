@@ -6,7 +6,6 @@ using EFT.UI;
 using EFT.UI.DragAndDrop;
 using EFT.Utilities;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 using UnityEngine;
 
 namespace DaCard.Client

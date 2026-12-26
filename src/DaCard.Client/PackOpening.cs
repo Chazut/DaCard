@@ -8,7 +8,6 @@ using EFT.Communications;
 using EFT.InventoryLogic;
 using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 
 namespace DaCard.Client
 {
@@ -67,7 +66,11 @@ namespace DaCard.Client
                 }
 
                 var before = new HashSet<string>(inventory?.GetPlayerItems().Select(i => i.Id.ToString()) ?? Enumerable.Empty<string>());
+#if SPT5
+                var result = await ui.UnpackItem(pack).AsManaged();
+#else
                 var result = await ui.UnpackItem(pack);
+#endif
                 if (result == null || result.Failed)
                 {
                     NotificationManager.DisplayWarningNotification(string.IsNullOrEmpty(result?.Error)
@@ -99,11 +102,18 @@ namespace DaCard.Client
             AccessTools.Method(typeof(ItemContextInteractionsSwitcher), nameof(ItemContextInteractionsSwitcher.IsActive));
 
         [PatchPrefix]
+#if SPT5
+        private static bool Prefix(EItemInfoButton button, ItemContextInteractionsSwitcher __instance, ref bool __result)
+        {
+            var pack = __instance._item;
+#else
         private static bool Prefix(EItemInfoButton button, Item ____item, ref bool __result)
         {
-            if (button != EItemInfoButton.Open || !PackOpening.IsPack(____item))
+            var pack = ____item;
+#endif
+            if (button != EItemInfoButton.Open || !PackOpening.IsPack(pack))
                 return true;
-            __result = PackOpening.CanOpen(____item);
+            __result = PackOpening.CanOpen(pack);
             return false;
         }
     }

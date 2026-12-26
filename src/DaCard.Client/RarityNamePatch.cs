@@ -4,7 +4,6 @@ using EFT;
 using EFT.UI;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 using TMPro;
 
 namespace DaCard.Client
@@ -47,6 +46,17 @@ namespace DaCard.Client
 
     internal class InspectCaptionPatch : ModulePatch
     {
+#if SPT5
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.DeclaredMethod(typeof(ItemSpecificationPanel), nameof(ItemSpecificationPanel.UpdateNameLabel));
+
+        [PatchPostfix]
+        private static void Postfix(ItemSpecificationPanel __instance)
+        {
+            var caption = __instance._itemLabels?._caption;
+            RarityNames.Apply(caption, caption != null && RarityNames.IsTinted(caption.text));
+        }
+#else
         protected override MethodBase GetTargetMethod() =>
             AccessTools.Method(typeof(ItemInfoWindowLabels), nameof(ItemInfoWindowLabels.SetCaptionText));
 
@@ -55,5 +65,6 @@ namespace DaCard.Client
         {
             RarityNames.Apply(__instance._caption, RarityNames.IsTinted(value));
         }
+#endif
     }
 }

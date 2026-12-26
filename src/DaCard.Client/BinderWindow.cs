@@ -7,7 +7,6 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -57,6 +56,9 @@ namespace DaCard.Client
 
     internal class BinderPageScroll : MonoBehaviour, IScrollHandler
     {
+#if SPT5
+        public BinderPageScroll(IntPtr pointer) : base(pointer) { }
+#endif
         public BinderPager Pager;
 
         public void OnScroll(PointerEventData eventData)
@@ -76,6 +78,14 @@ namespace DaCard.Client
 
         private static readonly Dictionary<string, int> LastPage = new Dictionary<string, int>();
 
+#if SPT5
+        public BinderPager(IntPtr pointer) : base(pointer) { }
+        private static ItemContext PanelContext(ItemSpecificationPanel panel) => panel._itemContext;
+        private static ItemController PanelController(ItemSpecificationPanel panel) => panel._itemController;
+        private static ItemUiContext PanelUiContext(ItemSpecificationPanel panel) => panel._itemUiContext;
+        private static Il2CppSystem.Type ComponentType<T>() => Il2CppType.Of<T>();
+#else
+        private static Type ComponentType<T>() => typeof(T);
         private static readonly AccessTools.FieldRef<ItemSpecificationPanel, ItemContext> PanelContext =
             AccessTools.FieldRefAccess<ItemSpecificationPanel, ItemContext>("_itemContext");
         private static readonly AccessTools.FieldRef<ItemSpecificationPanel, ItemController> PanelController =
@@ -83,6 +93,7 @@ namespace DaCard.Client
         private static readonly AccessTools.FieldRef<ItemSpecificationPanel, ItemUiContext> PanelUiContext =
             AccessTools.FieldRefAccess<ItemSpecificationPanel, ItemUiContext>("_itemUiContext");
 
+#endif
         private class Pocket
         {
             public Slot Slot;
@@ -138,7 +149,7 @@ namespace DaCard.Client
             row.childForceExpandWidth = false;
             row.childForceExpandHeight = true;
 
-            var side = new GameObject("BinderInfo", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            var side = new GameObject("BinderInfo", ComponentType<RectTransform>(), ComponentType<VerticalLayoutGroup>(), ComponentType<LayoutElement>());
             side.transform.SetParent(contents, false);
             side.transform.SetSiblingIndex(0);
             var sideColumn = side.GetComponent<VerticalLayoutGroup>();
@@ -196,7 +207,7 @@ namespace DaCard.Client
 
         private static Transform Bar(string name, Transform parent, int index, RectOffset padding)
         {
-            var bar = new GameObject(name, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            var bar = new GameObject(name, ComponentType<RectTransform>(), ComponentType<HorizontalLayoutGroup>(), ComponentType<LayoutElement>());
             bar.transform.SetParent(parent, false);
             bar.transform.SetSiblingIndex(index);
             var row = bar.GetComponent<HorizontalLayoutGroup>();
@@ -263,7 +274,7 @@ namespace DaCard.Client
 
         private static TextMeshProUGUI Label(Transform parent, TextMeshProUGUI style, TextAlignmentOptions alignment, float minWidth, float flexibleWidth)
         {
-            var go = new GameObject("Label", typeof(RectTransform), typeof(LayoutElement));
+            var go = new GameObject("Label", ComponentType<RectTransform>(), ComponentType<LayoutElement>());
             go.transform.SetParent(parent, false);
             var text = go.AddComponent<TextMeshProUGUI>();
             text.font = style.font;
@@ -354,7 +365,11 @@ namespace DaCard.Client
             _rarities = _pockets.Select(p => p.Rarity).Where(r => r != null).Distinct().ToList();
             if (_rarity != null)
             {
+#if SPT5
+                _rarity.Show(new[] { AllRarities }.Concat(_rarities).ToIl2CppList());
+#else
                 _rarity.Show(new[] { AllRarities }.Concat(_rarities));
+#endif
                 _rarity.UpdateValue(0, false);
             }
         }

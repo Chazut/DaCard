@@ -5,9 +5,11 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
+#if SPT5
+using System.Text.Json;
+#else
 using Newtonsoft.Json.Linq;
-using SPT.Common.Http;
+#endif
 
 namespace DaCard.Client
 {
@@ -148,15 +150,25 @@ namespace DaCard.Client
                     {
                         var chunk = missing.Skip(i).Take(BatchSize).ToList();
                         var json = await RequestHandler.PostJsonAsync(BatchRoute, JsonConvert.SerializeObject(new { tpls = chunk }));
+#if SPT5
+                        var cards = string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json);
+#else
                         var cards = string.IsNullOrEmpty(json) ? null : JObject.Load(new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None });
+#endif
                         if (cards == null)
                         {
                             Plugin.Log.LogWarning("The server sent no cards for the card cache; cards are downloaded when shown");
                             return;
                         }
+#if SPT5
+                        foreach (var card in cards)
+                            if (versions.TryGetValue(card.Key, out var version))
+                                WriteCard(card.Key, version, card.Value.GetRawText());
+#else
                         foreach (var card in cards.Properties())
                             if (versions.TryGetValue(card.Name, out var version))
                                 WriteCard(card.Name, version, card.Value.ToString(Formatting.None));
+#endif
                     }
                     if (missing.Count > 0)
                         Plugin.Log.LogInfo($"{missing.Count} card(s) downloaded into the card cache");

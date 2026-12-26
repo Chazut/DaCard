@@ -1,9 +1,12 @@
 using System.Reflection;
+#if SPT5
+using Task = Il2CppSystem.Threading.Tasks.Task;
+#else
 using System.Threading.Tasks;
+#endif
 using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPT.Reflection.Patching;
 
 namespace DaCard.Client
 {

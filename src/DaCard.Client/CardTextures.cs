@@ -22,8 +22,13 @@ namespace DaCard.Client
                 Object.Destroy(texture);
                 return null;
             }
+#if SPT5
+            // PngDecoder already packs the full RGBA32 mip chain in upload order.
+            texture.LoadRawTextureData((Il2CppStructArray<byte>)image.Pixels);
+#else
             for (var m = 0; m < image.MipCount; m++)
                 texture.SetPixelData(image.Pixels, m, image.MipOffsets[m]);
+#endif
             texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
             return texture;
         }
