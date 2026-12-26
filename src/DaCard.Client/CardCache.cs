@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 #if SPT5
+using System.Net.Http;
 using System.Text.Json;
 #else
 using Newtonsoft.Json.Linq;
@@ -57,13 +58,35 @@ namespace DaCard.Client
             return Path.Combine(_files, parts[at - 1] + "_" + Safe(name));
         }
 
+#if SPT5
+        // DaCardFiles serves PNGs and fonts as raw files. Keep SPT's configured client and
+        // session headers, but only use its response unpacking for the JSON routes.
+        private static async Task<byte[]> DownloadFileAsync(string url)
+        {
+            if (!url.StartsWith("/dacard/img/", StringComparison.OrdinalIgnoreCase) &&
+                !url.StartsWith("/dacard/font/", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Unexpected DaCard asset path.");
+
+            var client = RequestHandler.HttpClient;
+            using var request = client.CreateNewHttpRequest(HttpMethod.Get, url);
+            using var response = await client.HttpClient.SendAsync(request).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+        }
+
+        private static byte[] DownloadFile(string url) => DownloadFileAsync(url).GetAwaiter().GetResult();
+#else
+        private static Task<byte[]> DownloadFileAsync(string url) => RequestHandler.HttpClient.GetAsync(url);
+        private static byte[] DownloadFile(string url) => RequestHandler.GetData(url);
+#endif
+
         public static byte[] Data(string url)
         {
             var file = FileOf(url);
             var bytes = Read(file);
             if (bytes != null)
                 return bytes;
-            bytes = RequestHandler.GetData(url);
+            bytes = DownloadFile(url);
             Write(file, bytes);
             return bytes;
         }
@@ -74,7 +97,7 @@ namespace DaCard.Client
             var bytes = Read(file);
             if (bytes != null)
                 return bytes;
-            bytes = await RequestHandler.HttpClient.GetAsync(url);
+            bytes = await DownloadFileAsync(url);
             Write(file, bytes);
             return bytes;
         }
@@ -84,7 +107,7 @@ namespace DaCard.Client
             var file = FileOf(url);
             if (file != null && File.Exists(file))
                 return file;
-            var bytes = RequestHandler.GetData(url);
+            var bytes = DownloadFile(url);
             if (bytes == null || bytes.Length == 0)
                 return null;
             if (file == null)
