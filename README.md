@@ -9,18 +9,25 @@ Guro created DaCard and handed maintenance over to Chazut. DaCard 3.0.0 supports
 
 1. Close the game, dashboard and server. When upgrading, back up your profiles and `SPT_Runtime/user/mods/Guro-DaCard/data`. Keep that folder in place.
 2. Remove the old standalone add-on from `BepInEx/plugins/DaCardFixes` and `SPT_Runtime/user/mods/DaCardFixes` if installed.
-3. Extract the **one** DaCard ZIP for your version of SPT into the game folder. Replace the client and server files together. Each download works on a fresh install.
-4. Update extensions that require an older DaCard release. For Tushonka Trading Cards, use TTC 5.0.0.
+3. Download DaCard for [SPT 4.1](https://github.com/Chazut/DaCard/releases/download/3.0.0/DaCard-3.0.0-SPT-4.1.zip) or [SPT 5.0](https://github.com/Chazut/DaCard/releases/download/3.0.0/DaCard-3.0.0-SPT-5.0.zip). For solo play, extract the full ZIP into your SPT folder and allow files to be overwritten. For Fika, follow the steps below.
+4. Install your preferred card collections separately. Check that any add-ons support DaCard 3.0.0.
 
 Keep the data folders for different SPT installations separate. To share a collection, export it in the dashboard and import the ZIP on the other installation.
 
 ### Fika on SPT 5
 
-Use the same DaCard client build on the host, every player and the headless client. Install the DaCard server files and collections such as TTC on the shared SPT server. Each client needs access to the four DaCard bundles. If you start a headless client directly and see missing bundle errors, copy the server's `SPT_Runtime/user/mods/Guro-DaCard/bundles` folder to the same location on that client.
+Use the [updated SPT 5 ZIP](https://github.com/Chazut/DaCard/releases/download/3.0.0/DaCard-3.0.0-SPT-5.0.zip) on every machine. If you downloaded 3.0.0 before the Fika fix, download it again. The version number hasn't changed.
 
-Fika 3 profiles now carry the exact edition, layers and foil effects of cards in player and bot equipment. Mixing client builds can still leave cards without their variant data. Fika is optional for solo play.
+1. **Shared SPT server** — Merge the ZIP's `SPT_Runtime` folder with the one in your SPT root. Install your card collections on this server.
+2. **Every player, including the raid host** — Merge the ZIP's `BepInEx` folder into the game folder. You should have `BepInEx/plugins/DaCard/DaCard.Client.dll`. If you also run the server from this folder, extract the whole ZIP here.
+3. **Headless host, if used** — Install the same `BepInEx` folder in the headless game directory. If you launch it directly and it reports missing bundles, copy `SPT_Runtime/user/mods/Guro-DaCard/bundles` from the server to the same path on the headless machine.
+4. Start the server first, then the headless host if you use one, then the players' clients.
 
-Example cards are a separate download: import them under **Collections**.
+Fika is optional for solo play.
+
+With Fika 3, cards in player and bot inventories keep their edition, layers and foil effects. Mixing client builds can leave cards without their variant data.
+
+You can import example cards separately under **Collections** in the dashboard.
 
 ## Features
 - Collectable cards that can be found around the world.
