@@ -9,9 +9,9 @@ using UnityEngine;
 namespace DaCard.Client
 {
     [BepInPlugin("com.guro.dacard", "DaCard", Build.Version)]
+    [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.SoftDependency)]
 #if SPT5
     [BepInDependency("com.sptushonka.core")]
-    [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BasePlugin
     {
         internal new static ManualLogSource Log;
@@ -26,7 +26,6 @@ namespace DaCard.Client
             ClassInjector.RegisterTypeInIl2Cpp<BinderInRaidError>();
             CardTextureUsage.RegisterTracker();
             Initialize();
-            FikaCardSync.Enable();
             ModulePatch.Summarise("DaCard");
         }
 #else
@@ -69,6 +68,7 @@ namespace DaCard.Client
                 new GridItemNamePatch(),
                 new InspectCaptionPatch());
             WorldCamera.Enable();
+            FikaCardSync.Enable();
             Log.LogInfo($"DaCard {Build.Version} loaded, {CardRegistry.Count} card(s) from the server");
         }
 

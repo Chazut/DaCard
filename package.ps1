@@ -28,6 +28,10 @@ $pending = "$output.$([guid]::NewGuid()).tmp"
 dotnet build (Join-Path $PSScriptRoot 'DaCard.slnx') -c Release --nologo "-p:SPTVersion=$SPTVersion" "-p:SptGameDir=$game"
 if ($LASTEXITCODE) { throw "Build failed for SPT $SPTVersion." }
 
+# Check the exact client going into the ZIP, including the shared Fika codec.
+dotnet run --project (Join-Path $PSScriptRoot 'src/DaCard.Client.SPT5.Tests') -c Release -- $game (Join-Path $stage 'BepInEx/plugins/DaCard/DaCard.Client.dll')
+if ($LASTEXITCODE) { throw "Client checks failed for SPT $SPTVersion." }
+
 # Reuse the published file list. Only excluded binary assets come from the old release.
 $static = "^$server/(bundles/dacard/.+\.bundle|dashboard/(node/(LICENSE|node\.exe)|web/creator/(pack/template_\w+\.png|binder_(band|front)\.(mjs|png)|binder_model\.mjs|pack_model\.mjs|card-font\.css)))$"
 $level = [IO.Compression.CompressionLevel]::Optimal

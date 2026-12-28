@@ -40,10 +40,8 @@ namespace DaCard.Client
 
         public static void Set(string itemId, CardStamp stamp) => Stamps[itemId] = stamp;
 
-#if SPT5
         // A remote profile may fill a missing copy, never replace one already read from the server.
         internal static void RememberRemote(string itemId, CardStamp stamp) => Stamps.TryAdd(itemId, stamp);
-#endif
 
 #if !SPT5
         public static CardStamp Parse(JToken token)

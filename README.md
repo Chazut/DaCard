@@ -14,9 +14,9 @@ Guro created DaCard and handed maintenance over to Chazut. DaCard 3.0.0 supports
 
 Keep the data folders for different SPT installations separate. To share a collection, export it in the dashboard and import the ZIP on the other installation.
 
-### Fika on SPT 5
+### Fika
 
-Use the [updated SPT 5 ZIP](https://github.com/Chazut/DaCard/releases/download/3.0.0/DaCard-3.0.0-SPT-5.0.zip) on every machine. If you downloaded 3.0.0 before the Fika fix, download it again. The version number hasn't changed.
+Use the latest **DaCard 3.0.0** ZIP for your SPT version on every machine. Both ZIPs have been updated under the same version number. If you already play with Fika, download DaCard again and update everyone together.
 
 1. **Shared SPT server** — Merge the ZIP's `SPT_Runtime` folder with the one in your SPT root. Install your card collections on this server.
 2. **Every player, including the raid host** — Merge the ZIP's `BepInEx` folder into the game folder. You should have `BepInEx/plugins/DaCard/DaCard.Client.dll`. If you also run the server from this folder, extract the whole ZIP here.
@@ -25,7 +25,7 @@ Use the [updated SPT 5 ZIP](https://github.com/Chazut/DaCard/releases/download/3
 
 Fika is optional for solo play.
 
-With Fika 3, cards in player and bot inventories keep their edition, layers and foil effects. Mixing client builds can leave cards without their variant data.
+On SPT 4.1 with Fika 2.4 and SPT 5.0 with Fika 3, cards in player and bot inventories keep their edition, layers and foil effects. Mixing client builds can leave cards without their variant data.
 
 You can import example cards separately under **Collections** in the dashboard.
 
@@ -84,11 +84,14 @@ The ZIPs are in `artifacts`. To compile without packaging, use `dotnet build DaC
 
 ## Checks
 
+Packaging runs the client checks for the selected target. Before releasing, run both builds. Each checks startup without Fika and the same card sync scenarios.
+
 ```powershell
 $stage = 'artifacts/staging'
 dotnet run --project tests/TextureUsage -c Release
 dotnet run --project tests/Fence -c Release -- "$game41/SPT_Runtime" "$stage/4.1/SPT_Runtime/user/mods/Guro-DaCard/DaCard.Server.dll"
 dotnet run --project tests/Fence -c Release -- "$game50/SPT_Runtime" "$stage/5.0/SPT_Runtime/user/mods/Guro-DaCard/DaCard.Server.dll"
+dotnet run --project src/DaCard.Client.SPT5.Tests -c Release -- $game41 "$stage/4.1/BepInEx/plugins/DaCard/DaCard.Client.dll"
 dotnet run --project src/DaCard.Client.SPT5.Tests -c Release -- $game50 "$stage/5.0/BepInEx/plugins/DaCard/DaCard.Client.dll"
 npm --prefix src/DaCard.Dashboard test
 ```
@@ -96,3 +99,5 @@ npm --prefix src/DaCard.Dashboard test
 To check another 4.1 patch, append its `SPTarkov.Server.Core.dll` path to the 4.1 Fence command. To validate cached manifests, append a DaCard `cards` cache folder to the client command. The client checks resolve patch signatures without starting Unity.
 
 In game, inspect foil variants before and after the texture timeout, check binder filters and pockets, open a pack, and restart to verify the same card copies retain their layers. Check the client log for card counts and the SPT 5 patch summary.
+
+For Fika, run a raid on each SPT version with a headless host and a connected player. Compare card IDs, editions, layers and foils on both machines. Pick up cards from a container and a bot, extract, then verify the same copies in the menu and saved profile.

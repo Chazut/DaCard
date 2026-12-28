@@ -4,10 +4,13 @@ using System.Runtime.Loader;
 using System.Text.Json;
 
 if (args.Length < 2)
-    throw new ArgumentException("Expected SPT 5 root, DaCard.Client.dll and optional card cache.");
+    throw new ArgumentException("Expected SPT 4.1 or 5.0 root, DaCard.Client.dll and optional card cache.");
 
 var bep = Path.Combine(args[0], "BepInEx");
-var lookup = new[] { "core", "interop", Path.Combine("plugins", "sptushonka") };
+var legacy = File.Exists(Path.Combine(bep, "plugins", "spt", "spt-reflection.dll"));
+var lookup = legacy
+    ? new[] { "core", Path.Combine("plugins", "spt"), Path.Combine("..", "EscapeFromTarkov_Data", "Managed") }
+    : new[] { "core", "interop", Path.Combine("plugins", "sptushonka") };
 AssemblyLoadContext.Default.Resolving += (context, name) =>
 {
     var file = lookup.Select(dir => Path.Combine(bep, dir, name.Name + ".dll")).FirstOrDefault(File.Exists);
@@ -23,13 +26,22 @@ static void Require(bool condition, string message)
 }
 
 Require(!client.GetReferencedAssemblies().Any(a => a.Name == "Fika.Core"), "Fika must remain optional.");
-var json = Client("CardJson");
-var parse = json.GetMethod("ParseStamp", Static);
-object Stamp(string data) => parse.Invoke(null, new object[] { data });
+Client("FikaCardSync").GetMethod("Enable", Static).Invoke(null, null);
+Require(!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "Fika.Core"),
+    "Solo startup should leave Fika unloaded.");
+Console.WriteLine("PASS - Solo startup without Fika");
+var json = legacy ? null : Client("CardJson");
+var parse = legacy ? Client("CardCopies").GetMethod("Parse", Static) : json.GetMethod("ParseStamp", Static);
+var token = legacy ? Assembly.Load("Newtonsoft.Json").GetType("Newtonsoft.Json.Linq.JToken").GetMethod("Parse", [typeof(string)]) : null;
+object Stamp(string data) => parse.Invoke(null, [legacy ? token.Invoke(null, [data]) : data]);
 var stamp = Stamp("""{"c":"abc","l":["Title","",10],"f":{"picture":"foil","other":"unknown"}}""");
 var toUpd = Client("CardCopies").GetMethod("ToUpd", Static);
-var encode = json.GetMethod("SerializeObject", Static).MakeGenericMethod(toUpd.ReturnType);
-string Encode(object value) => (string)encode.Invoke(null, new[] { toUpd.Invoke(null, new[] { value }) });
+var encode = json?.GetMethod("SerializeObject", Static).MakeGenericMethod(toUpd.ReturnType);
+string Encode(object value)
+{
+    var data = toUpd.Invoke(null, [value]);
+    return legacy ? JsonSerializer.Serialize(data) : (string)encode.Invoke(null, [data]);
+}
 var serialized = Encode(stamp);
 Require(serialized == """{"c":"abc","l":["Title"],"f":{"picture":"foil"}}""", serialized);
 Require(Encode(Stamp(serialized)) == serialized, "Card copy did not round-trip.");
@@ -58,6 +70,10 @@ Console.WriteLine("PASS - Stamps, optional layers, invalid values and foil filte
     copies.GetMethod("Set", Static).Invoke(null, [first, stamp]);
     copies.GetMethod("Set", Static).Invoke(null, [second, Stamp(plain)]);
     var packet = write(items);
+    Require(packet.AsSpan(0, 4).SequenceEqual("DCD1"u8), "Unexpected profile extension signature.");
+    using var decoded = JsonDocument.Parse(payload(packet, 0, packet.Length));
+    Require(decoded.RootElement.GetProperty(first).GetProperty("copy").GetRawText() == serialized,
+        "Unexpected on-wire card representation.");
     var one = write(new() { [first] = tpl });
     stamps.Clear(); // The receiving peer has no copies yet.
     byte[] padded = [1, 2, 3, .. packet, 4, 5];
@@ -106,6 +122,9 @@ Console.WriteLine("PASS - Stamps, optional layers, invalid values and foil filte
     templates.Remove(other);
     Console.WriteLine("PASS - Fika card variants, descriptor scope, invalid input and reused buffers");
 }
+
+if (legacy)
+    return; // Remaining checks cover the IL2CPP port.
 
 var decode = json.GetMethod("DeserializeObject", Static);
 var index = decode.MakeGenericMethod(Client("ClientIndex")).Invoke(null, new object[]

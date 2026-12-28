@@ -6,7 +6,7 @@ using EFT;
 
 namespace DaCard.Client;
 
-// Keep the solo client independent of Fika. Its 3.x profile codec has no
+// Keep the solo client independent of Fika. Its profile codec has no
 // extension field for the custom JSON properties normally handled by SPT.
 internal static class FikaCardSync
 {
@@ -22,8 +22,13 @@ internal static class FikaCardSync
         DaCardReadProfile read = null;
         try
         {
-            if (fika.GetName().Version.Major != 3)
-                throw new NotSupportedException("Expected Fika Core 3.x.");
+#if SPT5
+            const int supportedMajor = 3;
+#else
+            const int supportedMajor = 2;
+#endif
+            if (fika.GetName().Version.Major != supportedMajor)
+                throw new NotSupportedException($"Expected Fika Core {supportedMajor}.x.");
             var codec = fika.GetType("Fika.Core.Networking.EFTSerializationExtensions", true);
             var writer = fika.GetType("Fika.Core.Networking.LiteNetLib.Utils.NetDataWriter", true);
             var reader = fika.GetType("Fika.Core.Networking.LiteNetLib.Utils.NetDataReader", true);
@@ -92,9 +97,20 @@ internal static class FikaCardSync
 
     private static void Write(object writer, ProfileDescriptor profile)
     {
+        byte[] data;
         try
         {
-            var data = FikaCardData.Encode(Equipment(profile));
+            data = FikaCardData.Encode(Equipment(profile));
+        }
+        catch (Exception ex)
+        {
+            // Clear any previous card block in Fika's reusable buffer.
+            data = FikaCardData.Empty;
+            Plugin.Log.LogWarning($"Could not encode Fika card data: {ex.Message}");
+        }
+
+        try
+        {
             put.Invoke(writer, [data]);
         }
         catch (Exception ex)
