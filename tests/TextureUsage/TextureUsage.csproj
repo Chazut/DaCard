@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <CardLayersSource Condition="'$(CardLayersSource)' == ''">../../src/DaCard.Client/CardLayers.cs</CardLayersSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(CardLayersSource)" Link="CardLayers.cs" />
+    <Compile Include="../../src/DaCard.Client/CardTextureUsage.cs" Link="CardTextureUsage.cs" />
+    <Compile Include="../../src/DaCard.Client/CardManifest.cs" Link="CardManifest.cs" />
+  </ItemGroup>
+</Project>

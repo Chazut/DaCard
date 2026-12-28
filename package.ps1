@@ -1,57 +1,65 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidateSet('4.1','5.0')][string]$SPTVersion,
+    [Parameter(Mandatory)][string]$SptGameDir,
+    [Parameter(Mandatory)][string]$AssetArchive,
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot 'artifacts')
+)
+
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
+Set-StrictMode -Version Latest
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$staging = Join-Path $PSScriptRoot 'artifacts\staging'
-if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
-Get-ChildItem (Join-Path $PSScriptRoot 'src') -Directory | ForEach-Object {
-    $out = Join-Path $_.FullName 'bin\Release'
-    if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+# Use the clean upstream archive for Unity bundles, exported dashboard assets
+# and Node. Never read a live DaCard installation or package its collection.
+$archive = (Resolve-Path -LiteralPath $AssetArchive).Path
+if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne 'D0C98F81A5A650C0B197FC5636B508466FF91F0A6ADCAF9F0825D889C858328D') {
+    throw 'Expected the original Guro-DaCard-2.1.0.zip.'
+}
+$game = (Resolve-Path -LiteralPath $SptGameDir).Path
+$props = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Directory.Build.props') -Raw)
+$version = $props.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+$stage = Join-Path $PSScriptRoot "artifacts/staging/$SPTVersion"
+$server = 'SPT_Runtime/user/mods/Guro-DaCard'
+$dest = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
+$output = Join-Path $dest "DaCard-$version-SPT-$SPTVersion.zip"
+$pending = "$output.$([guid]::NewGuid()).tmp"
+
+dotnet build (Join-Path $PSScriptRoot 'DaCard.slnx') -c Release --nologo "-p:SPTVersion=$SPTVersion" "-p:SptGameDir=$game"
+if ($LASTEXITCODE) { throw "Build failed for SPT $SPTVersion." }
+
+# Reuse the published file list. Only excluded binary assets come from the old release.
+$static = "^$server/(bundles/dacard/.+\.bundle|dashboard/(node/(LICENSE|node\.exe)|web/creator/(pack/template_\w+\.png|binder_(band|front)\.(mjs|png)|binder_model\.mjs|pack_model\.mjs|card-font\.css)))$"
+$level = [IO.Compression.CompressionLevel]::Optimal
+function Add-BuildFile([string]$Path, [string]$Name) {
+    if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Missing $Path" }
+    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($package, $Path, $Name, $level)
 }
 
-dotnet build DaCard.slnx -c Release
-if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-
-$nodeMajor = 24
-$nodeCache = Join-Path $PSScriptRoot 'artifacts\node-cache'
-New-Item -ItemType Directory -Force $nodeCache | Out-Null
-$release = (Invoke-RestMethod 'https://nodejs.org/dist/index.json') |
-    Where-Object { $_.version -like "v$nodeMajor.*" -and $_.lts } | Select-Object -First 1
-if (-not $release) { throw "No Node.js $nodeMajor LTS release found" }
-$nodeName = "node-$($release.version)-win-x64"
-$nodeZip = Join-Path $nodeCache "$nodeName.zip"
-if (-not (Test-Path $nodeZip)) {
-    Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/$($release.version)/$nodeName.zip" -OutFile $nodeZip
+try {
+    $source = [IO.Compression.ZipFile]::OpenRead($archive)
+    try {
+        $package = [IO.Compression.ZipFile]::Open($pending, [IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($entry in $source.Entries) {
+                $name = $entry.FullName
+                if ($name -notmatch $static) {
+                    Add-BuildFile (Join-Path $stage $name) $name
+                    continue
+                }
+                $read = $entry.Open()
+                try {
+                    $write = $package.CreateEntry($name, $level).Open()
+                    try { $read.CopyTo($write) } finally { $write.Dispose() }
+                } finally { $read.Dispose() }
+            }
+            Add-BuildFile (Join-Path $PSScriptRoot 'LICENSE') "$server/LICENSE.txt"
+            Add-BuildFile (Join-Path $PSScriptRoot 'NOTICE.txt') "$server/NOTICE.txt"
+            Add-BuildFile (Join-Path $PSScriptRoot 'DaCardFixes-LICENSE.txt') "$server/DaCardFixes-LICENSE.txt"
+        } finally { $package.Dispose() }
+    } finally { $source.Dispose() }
+    Move-Item -LiteralPath $pending -Destination $output -Force
+    Get-Item -LiteralPath $output
+} finally {
+    if (Test-Path -LiteralPath $pending) { Remove-Item -LiteralPath $pending }
 }
-$sums = (Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/$($release.version)/SHASUMS256.txt").Content
-$expected = ($sums -split "`n" | Where-Object { $_ -match " $nodeName\.zip$" }) -replace '\s.*$', ''
-$actual = (Get-FileHash $nodeZip -Algorithm SHA256).Hash.ToLowerInvariant()
-if (-not $expected -or $expected -ne $actual) { Remove-Item $nodeZip -Force; throw "Node.js download checksum mismatch" }
-$modStaging = Get-ChildItem $staging -Recurse -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'dashboard\server\main.mjs') } | Select-Object -First 1
-if (-not $modStaging) { throw 'The dashboard was not built into the staging folder' }
-$nodeTarget = Join-Path $modStaging.FullName 'dashboard\node'
-New-Item -ItemType Directory -Force $nodeTarget | Out-Null
-Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$nodeArchive = [System.IO.Compression.ZipFile]::OpenRead($nodeZip)
-try {
-    foreach ($name in @('node.exe', 'LICENSE')) {
-        $entry = $nodeArchive.Entries | Where-Object { $_.FullName -eq "$nodeName/$name" } | Select-Object -First 1
-        if (-not $entry) { throw "$name is missing from $nodeName.zip" }
-        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $nodeTarget $name), $true)
-    }
-} finally { $nodeArchive.Dispose() }
-Write-Host "Bundled Node.js $($release.version)"
-
-[xml]$props = Get-Content (Join-Path $PSScriptRoot 'Directory.Build.props')
-$p = $props.Project.PropertyGroup[0]
-$zip = Join-Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'releases') "$($p.ModAuthor)-$($p.ModName)-$($p.Version).zip"
-
-New-Item -ItemType Directory -Force (Split-Path $zip) | Out-Null
-if (Test-Path $zip) { Remove-Item $zip -Force }
-$archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
-try {
-    Get-ChildItem $staging -Recurse -File | ForEach-Object {
-        $entry = $_.FullName.Substring($staging.Length + 1).Replace('\', '/')
-        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $_.FullName, $entry) | Out-Null
-    }
-} finally { $archive.Dispose() }
-Write-Host "Created $zip"

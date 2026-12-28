@@ -1,0 +1,9 @@
+DaCard
+Original project and assets by Guro (https://github.com/gurobase/DaCard).
+SPT 5 support, shared SPT builds, texture tracking and Fence fixes by Chazut.
+
+This release contains modified client, server and dashboard code.
+See LICENSE.txt for the project's Apache License 2.0 and DaCardFixes-LICENSE.txt
+for the integrated DaCard Fixes work. The original server metadata identifies
+CC-BY-NC-SA-4.0. Bundles and dashboard assets come from Guro's DaCard 2.1.0.
+The Node.js runtime includes its own license in dashboard/node/LICENSE.

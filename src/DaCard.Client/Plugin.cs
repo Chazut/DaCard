@@ -1,11 +1,33 @@
 using System;
 using BepInEx;
 using BepInEx.Logging;
-using SPT.Reflection.Patching;
+#if SPT5
+using BepInEx.Unity.IL2CPP;
+using UnityEngine;
+#endif
 
 namespace DaCard.Client
 {
-    [BepInPlugin("com.guro.dacard", "DaCard", "2.1.0")]
+    [BepInPlugin("com.guro.dacard", "DaCard", Build.Version)]
+#if SPT5
+    [BepInDependency("com.sptushonka.core")]
+    public class Plugin : BasePlugin
+    {
+        internal new static ManualLogSource Log;
+        internal static CardRunner Instance;
+
+        public override void Load()
+        {
+            Log = base.Log;
+            Instance = AddComponent<CardRunner>();
+            ClassInjector.RegisterTypeInIl2Cpp<BinderPager>();
+            ClassInjector.RegisterTypeInIl2Cpp<BinderPageScroll>();
+            ClassInjector.RegisterTypeInIl2Cpp<BinderInRaidError>();
+            CardTextureUsage.RegisterTracker();
+            Initialize();
+            ModulePatch.Summarise("DaCard");
+        }
+#else
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -15,6 +37,12 @@ namespace DaCard.Client
         {
             Log = Logger;
             Instance = this;
+            Initialize();
+        }
+#endif
+
+        private static void Initialize()
+        {
             CardRegistry.Load();
             Enable(
                 new ItemReadPatch(),
@@ -22,6 +50,9 @@ namespace DaCard.Client
                 new CardIconHashPatch(),
                 new CardPricePatch(),
                 new CardNamePatch(),
+#if SPT5
+                new CardEquipFilterPatch(),
+#endif
                 new BinderPocketPatch(),
                 new BinderRaidPatch(),
                 new ContainerLookupPatch(),
@@ -36,7 +67,7 @@ namespace DaCard.Client
                 new GridItemNamePatch(),
                 new InspectCaptionPatch());
             WorldCamera.Enable();
-            Log.LogInfo($"DaCard 2.1.0 loaded, {CardRegistry.Count} card(s) from the server");
+            Log.LogInfo($"DaCard {Build.Version} loaded, {CardRegistry.Count} card(s) from the server");
         }
 
         private static void Enable(params ModulePatch[] patches)
@@ -54,6 +85,13 @@ namespace DaCard.Client
             }
         }
 
+#if SPT5
+    }
+
+    public sealed class CardRunner : MonoBehaviour
+    {
+        public CardRunner(IntPtr pointer) : base(pointer) { }
+#endif
         private void Update()
         {
             CardAnimator.Tick();

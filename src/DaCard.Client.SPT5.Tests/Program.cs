@@ -4,7 +4,7 @@ using System.Runtime.Loader;
 using System.Text.Json;
 
 if (args.Length < 2)
-    throw new ArgumentException("Expected SPT 5 root, DaCard.Client.dll, optional card cache and optional DaCardFixes.dll.");
+    throw new ArgumentException("Expected SPT 5 root, DaCard.Client.dll and optional card cache.");
 
 var bep = Path.Combine(args[0], "BepInEx");
 var lookup = new[] { "core", "interop", Path.Combine("plugins", "sptushonka") };
@@ -97,18 +97,9 @@ foreach (var type in client.GetTypes().Where(t => t.BaseType?.Name == "ModulePat
 Require(hooks == 19, "Unexpected number of patches");
 Console.WriteLine($"PASS - {hooks} native patch targets and signatures");
 
-if (args.Length >= 4)
-{
-    var addon = Assembly.LoadFrom(args[3]);
-    var tracker = addon.GetType("DaCardFixes.CardTracker", true);
-    var registration = Client("CardRendererHooks").GetMethod("Register", Static);
-    var parameters = registration.GetParameters();
-    var callbacks = new object[]
-    {
-        tracker.GetMethod("Track", Static).CreateDelegate(parameters[0].ParameterType),
-        tracker.GetMethod("Snapshot", Static).CreateDelegate(parameters[1].ParameterType)
-    };
-    Require((bool)registration.Invoke(null, callbacks), "Registration rejected");
-    Require(!(bool)registration.Invoke(null, callbacks), "Duplicate registration accepted");
-    Console.WriteLine("PASS - DaCard Fixes callback signatures, registration and duplicate protection");
-}
+var tracker = Client("CardTextureUsage");
+Require(tracker.GetConstructor([typeof(IntPtr)]) != null, "Missing IL2CPP card tracker constructor");
+foreach (string method in new[] { "Track", "Collect", "RegisterTracker" })
+    Require(tracker.GetMethod(method, Static) != null, $"Missing integrated {method}");
+Require(!client.GetReferencedAssemblies().Any(a => a.Name?.Contains("DaCardFixes") == true), "Unexpected external tracker dependency");
+Console.WriteLine("PASS - Built-in card tracker and IL2CPP registration signatures");

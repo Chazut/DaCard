@@ -130,8 +130,18 @@ public class CardTrading(ISptLogger<CardTrading> logger, CardCopies copies, Card
 
     private class FenceOffersPatch : AbstractPatch
     {
-        protected override MethodBase GetTargetMethod() =>
-            typeof(FenceService).GetMethod("CreateAssorts", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!;
+        protected override MethodBase GetTargetMethod()
+        {
+            // Since 4.1.7 the short overload delegates here. Patch just one
+            // method so every offer gets its card stamp exactly once.
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            var service = typeof(FenceService);
+            var create = service.GetMethod("CreateAssorts", flags, [typeof(GenerationAssortValues), typeof(int), typeof(TraderAssort)])
+                ?? service.GetMethod("CreateAssorts", flags, [typeof(GenerationAssortValues), typeof(int)]);
+            if (create?.ReturnType != typeof(CreateFenceAssortsResult))
+                throw new MissingMethodException(service.FullName, "CreateAssorts");
+            return create;
+        }
 
         [PatchPostfix]
         public static void Postfix(CreateFenceAssortsResult __result)

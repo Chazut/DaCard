@@ -360,9 +360,7 @@ namespace DaCard.Client
                     materials[i] = GetMaterial(card, bundleMaterial, variant, stack, foil, stamp != null && stamp.Foils.ContainsKey(FoilTypes.Picture));
                 }
                 renderer.sharedMaterials = materials;
-#if SPT5
-                CardRendererHooks.Notify(renderer);
-#endif
+                CardTextureUsage.Track(renderer);
                 foreach (var material in materials)
                     if (material != null && !IsEdge(material))
                         CardAnimator.Attach(card, material, model);

@@ -1,12 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <TargetFramework Condition="'$(SPTVersion)' == '4.1'">netstandard2.1</TargetFramework>
+    <TargetFramework Condition="'$(SPTVersion)' == '5.0'">net10.0</TargetFramework>
     <RootNamespace>DaCard.Client</RootNamespace>
     <Nullable>disable</Nullable>
 
     <ModInstallSubDir>BepInEx\plugins\$(ModName)</ModInstallSubDir>
     <Managed>$(SptGameDir)\EscapeFromTarkov_Data\Managed</Managed>
+    <BepDir>$(SptGameDir)\BepInEx</BepDir>
+    <RestoreAdditionalProjectSources Condition="'$(SPTVersion)' == '5.0'">$(RestoreAdditionalProjectSources);https://nuget.sp-tushonka.com/v3/index.json</RestoreAdditionalProjectSources>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,7 +22,8 @@
     </Reference>
   </ItemDefinitionGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(SPTVersion)' == '4.1'">
+    <Compile Remove="SPT5\**\*.cs" />
     <Reference Include="BepInEx" HintPath="$(SptGameDir)\BepInEx\core\BepInEx.dll" />
     <Reference Include="0Harmony" HintPath="$(SptGameDir)\BepInEx\core\0Harmony.dll" />
     <Reference Include="spt-common" HintPath="$(SptGameDir)\BepInEx\plugins\spt\spt-common.dll" />
@@ -39,8 +43,17 @@
     <Reference Include="Newtonsoft.Json" HintPath="$(Managed)\Newtonsoft.Json.dll" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(SPTVersion)' == '5.0'">
+    <Compile Remove="CreateItemPatch.cs" />
+    <PackageReference Include="SPTushonka.Analyzers.IL2CPP" Version="1.3.5.1-48982.8" PrivateAssets="all" />
+    <Reference Include="$(BepDir)\core\0Harmony.dll;$(BepDir)\core\BepInEx.*.dll;$(BepDir)\core\Il2CppInterop.Runtime.dll;$(BepDir)\core\Il2CppInterop.Common.dll" />
+    <Reference Include="$(BepDir)\plugins\sptushonka\SPTushonka.Common.dll;$(BepDir)\plugins\sptushonka\SPTushonka.Reflection.dll" />
+    <Reference Include="$(BepDir)\interop\*.dll" Exclude="$(BepDir)\interop\__Generated.dll" />
+  </ItemGroup>
+
   <Target Name="CheckSptGameDir" BeforeTargets="ResolveAssemblyReferences">
-    <Error Condition="'$(SptGameDir)' == '' or !Exists('$(Managed)')" Text="SptGameDir must point at your SPT install (the client builds against its DLLs). Set it in Directory.Build.props.user (next to Directory.Build.props, not in git), as an environment variable, or with dotnet build -p:SptGameDir=&lt;path&gt;." />
+    <Error Condition="'$(SPTVersion)' == '4.1' and !Exists('$(Managed)\Assembly-CSharp.dll')" Text="Set SptGameDir to an SPT 4.1 installation." />
+    <Error Condition="'$(SPTVersion)' == '5.0' and !Exists('$(BepDir)\interop\Assembly-CSharp.dll')" Text="Set SptGameDir to an SPT 5.0 installation after its first launch." />
   </Target>
 
 </Project>

@@ -4,18 +4,26 @@
   <PropertyGroup>
     <ModName>DaCard</ModName>
     <ModAuthor>Guro</ModAuthor>
-    <Version>2.1.0</Version>
+    <Version>3.0.0</Version>
 
     <SptPackageVersion>4.1.5</SptPackageVersion>
 
     <SptGameDir Condition="'$(SptGameDir)' == ''"></SptGameDir>
 
     <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
-    <ReleaseStagingDir>$(RepoRoot)artifacts\staging\</ReleaseStagingDir>
+    <SPTVersion Condition="'$(SPTVersion)' == ''">4.1</SPTVersion>
+    <ReleaseStagingDir>$(RepoRoot)artifacts\staging\$(SPTVersion)\</ReleaseStagingDir>
 
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DaCard.Server' or '$(MSBuildProjectName)' == 'DaCard.Client'">
+    <BaseOutputPath>bin\$(SPTVersion)\</BaseOutputPath>
+    <BaseIntermediateOutputPath>obj\$(SPTVersion)\</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+    <DefineConstants Condition="'$(SPTVersion)' == '5.0'">$(DefineConstants);SPT5</DefineConstants>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">

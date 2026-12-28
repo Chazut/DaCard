@@ -3,6 +3,17 @@
 
 Gotta collect them all.
 
+Guro created DaCard and handed maintenance over to Chazut. DaCard 3.0.0 supports SPT 4.1.5 through 4.1.x and SPT 5.0.x. The two builds share the same source and include DaCard Fixes.
+
+## Installation
+
+1. Close the game, dashboard and server. When upgrading, back up your profiles and `SPT_Runtime/user/mods/Guro-DaCard/data`. Keep that folder in place.
+2. Remove the old standalone add-on from `BepInEx/plugins/DaCardFixes` and `SPT_Runtime/user/mods/DaCardFixes` if installed.
+3. Extract the **one** DaCard ZIP for your version of SPT into the game folder. Replace the client and server files together. Each download works on a fresh install.
+4. Update extensions that require an older DaCard release. For Tushonka Trading Cards, use TTC 5.0.0.
+
+Keep the data folders for different SPT installations separate. To share a collection, export it in the dashboard and import the ZIP on the other installation.
+
 Example cards are a separate download: import them under **Collections**.
 
 ## Features
@@ -41,3 +52,34 @@ Settings move over on their own: the booster pack rarity chances become the rari
 
 ## Collections
 Collections would be greatly appreciated and future updates will expand the possibilities of the card editor.
+
+## Building both versions
+
+Use the .NET 10 SDK, Node.js 22.13 or newer, npm and PowerShell. Launch SPT 5 once to generate the IL2CPP wrappers. Both targets use the same solution. The `SPTVersion` property selects Mono for 4.1 and enables `SPT5` for the IL2CPP client and 5.0 server APIs.
+
+For packaging, place Guro's unmodified `Guro-DaCard-2.1.0.zip` in the repository root. The script checks its SHA-256 digest and copies only the Unity bundles, exported dashboard resources and Node runtime from that archive. It builds both DLLs and the dashboard from source. Players only need the resulting ZIP.
+
+```powershell
+$game41 = 'D:\Games\SPT-4.1'
+$game50 = 'D:\Games\SPT5'
+$assets = '.\Guro-DaCard-2.1.0.zip'
+.\package.ps1 -SPTVersion 4.1 -SptGameDir $game41 -AssetArchive $assets
+.\package.ps1 -SPTVersion 5.0 -SptGameDir $game50 -AssetArchive $assets
+```
+
+The ZIPs are in `artifacts`. To compile without packaging, use `dotnet build DaCard.slnx -c Release -p:SPTVersion=5.0 "-p:SptGameDir=$game50"`. Release builds stage under `artifacts/staging/<version>`. Debug builds copy output into the specified game directory.
+
+## Checks
+
+```powershell
+$stage = 'artifacts/staging'
+dotnet run --project tests/TextureUsage -c Release
+dotnet run --project tests/Fence -c Release -- "$game41/SPT_Runtime" "$stage/4.1/SPT_Runtime/user/mods/Guro-DaCard/DaCard.Server.dll"
+dotnet run --project tests/Fence -c Release -- "$game50/SPT_Runtime" "$stage/5.0/SPT_Runtime/user/mods/Guro-DaCard/DaCard.Server.dll"
+dotnet run --project src/DaCard.Client.SPT5.Tests -c Release -- $game50 "$stage/5.0/BepInEx/plugins/DaCard/DaCard.Client.dll"
+npm --prefix src/DaCard.Dashboard test
+```
+
+To check another 4.1 patch, append its `SPTarkov.Server.Core.dll` path to the 4.1 Fence command. To validate cached manifests, append a DaCard `cards` cache folder to the client command. The client checks resolve patch signatures without starting Unity.
+
+In game, inspect foil variants before and after the texture timeout, check binder filters and pockets, open a pack, and restart to verify the same card copies retain their layers. Check the client log for card counts and the SPT 5 patch summary.

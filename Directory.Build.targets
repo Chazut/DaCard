@@ -1,4 +1,19 @@
 <Project>
+  <Target Name="CheckSPTVersion" BeforeTargets="PrepareForBuild" Condition="'$(SPTVersion)' != '4.1' and '$(SPTVersion)' != '5.0'">
+    <Error Text="Set SPTVersion to 4.1 or 5.0." />
+  </Target>
+
+  <Target Name="DaCardVersion" BeforeTargets="CoreCompile" Condition="'$(ModInstallSubDir)' != ''">
+    <PropertyGroup>
+      <VersionFile>$(IntermediateOutputPath)DaCardVersion.g.cs</VersionFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(VersionFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="namespace DaCard { internal static class Build { internal const string Version = &quot;$(Version)&quot;%3B } }" />
+    <ItemGroup>
+      <Compile Include="$(VersionFile)" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="DeployMod" AfterTargets="Build" Condition="'$(ModInstallSubDir)' != '' and ('$(Configuration)' == 'Release' or '$(SptGameDir)' != '')">
     <PropertyGroup>
       <ModDeployRoot Condition="'$(Configuration)' == 'Release'">$(ReleaseStagingDir)</ModDeployRoot>

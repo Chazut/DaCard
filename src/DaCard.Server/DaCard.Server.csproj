@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <LangVersion Condition="'$(SPTVersion)' == '5.0'">preview</LangVersion>
     <OutputType>Library</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>DaCard.Server</RootNamespace>
@@ -14,14 +15,24 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.12" GeneratePathProperty="true" />
-    <PackageReference Include="SPTushonka.Common" Version="$(SptPackageVersion)" />
-    <PackageReference Include="SPTushonka.DI" Version="$(SptPackageVersion)" />
-    <PackageReference Include="SPTushonka.Server.Core" Version="$(SptPackageVersion)" />
-    <PackageReference Include="SPTushonka.Reflection" Version="$(SptPackageVersion)" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
     <PackageReference Include="SQLitePCLRaw.core" Version="2.1.12" GeneratePathProperty="true" />
     <PackageReference Include="SQLitePCLRaw.provider.e_sqlite3" Version="2.1.12" GeneratePathProperty="true" />
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.12" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(SPTVersion)' == '4.1'">
+    <PackageReference Include="SPTushonka.Common" Version="$(SptPackageVersion)" />
+    <PackageReference Include="SPTushonka.DI" Version="$(SptPackageVersion)" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="$(SptPackageVersion)" />
+    <PackageReference Include="SPTushonka.Reflection" Version="$(SptPackageVersion)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(SPTVersion)' == '5.0'">
+    <Reference Include="SPTarkov.Common;SPTarkov.DI;SPTarkov.Server.Core;SPTarkov.Reflection;SemanticVersioning;0Harmony">
+      <HintPath>$(SptGameDir)\SPT_Runtime\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <ItemGroup>

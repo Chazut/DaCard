@@ -182,7 +182,7 @@ namespace DaCard.Client
                 return;
             _nextPurge = Time.time + 5f;
             // Unused for a while: free the GPU memory. Never destroy the textures or materials: the game can copy or pool
-            // a card model without us seeing it. First check that no shown renderer still draws with its textures:
+            // a card model. Its tracking component follows copies and pool activation. Check only card renderers:
             // by texture, as the game draws with copies of our materials (the inspect preview does), which still use them.
             var live = Stacks.Values.Where(IsLive).OrderBy(s => s.LastSeen).ToList();
             var excess = live.Count - MaxLive;
@@ -190,11 +190,7 @@ namespace DaCard.Client
             var freed = Stacks.Values.Where(s => s.Idle).ToList();
             if (idle.Count == 0 && freed.Count == 0)
                 return;
-#if SPT5
-            var used = CardRendererHooks.Collect();
-#else
-            var used = TexturesInUse();
-#endif
+            var used = CardTextureUsage.Collect();
             // Freed, but something draws with it after all: stack it again
             foreach (var stack in freed.Where(s => used.Contains(s.FrontFoil) || used.Contains(s.BackFoil)))
             {
@@ -226,30 +222,6 @@ namespace DaCard.Client
         private static readonly Il2CppSystem.Collections.Generic.List<Material> SharedMaterials = new();
 #else
         private static readonly List<Material> SharedMaterials = new List<Material>();
-
-        private static readonly int LayerFoilId = Shader.PropertyToID(LayerFoil), BackFoilId = Shader.PropertyToID(BackFoil);
-
-        // The layer stack textures that some card material (ours or a copy the game made of it) still draws with
-        private static HashSet<Texture> TexturesInUse()
-        {
-            var used = new HashSet<Texture>();
-            foreach (var renderer in Resources.FindObjectsOfTypeAll<Renderer>())
-            {
-                if (renderer == null || !renderer.gameObject.activeInHierarchy)
-                    continue;
-                renderer.GetSharedMaterials(SharedMaterials);
-                foreach (var material in SharedMaterials)
-                {
-                    if (material == null || !material.HasProperty(LayerFoilId))
-                        continue;
-                    used.Add(material.GetTexture(LayerFoilId));
-                    if (material.HasProperty(BackFoilId))
-                        used.Add(material.GetTexture(BackFoilId));
-                }
-            }
-            return used;
-        }
-
 #endif
         private static float CardRoughness(GameObject model)
         {

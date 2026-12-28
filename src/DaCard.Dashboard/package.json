@@ -1,6 +1,6 @@
 {
   "name": "dacard-dashboard",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "description": "DaCard dashboard",
@@ -11,7 +11,7 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/main.mjs",
     "upgrade": "node --disable-warning=ExperimentalWarning server/cli.mjs upgrade",
-    "test": "node --disable-warning=ExperimentalWarning --test test/"
+    "test": "node --disable-warning=ExperimentalWarning --test test/upgrade.test.mjs"
   },
   "dependencies": {
     "yauzl": "^3.4.0",

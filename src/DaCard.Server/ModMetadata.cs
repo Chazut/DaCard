@@ -7,8 +7,8 @@ public record ModMetadata : IModMetadata
     public string ModGuid { get; init; } = "com.guro.dacard";
     public string Name { get; init; } = "DaCard";
     public string Author { get; init; } = "Guro";
-    public List<string>? Contributors { get; init; }
-    public const string CurrentVersion = "2.1.0";
+    public List<string>? Contributors { get; init; } = ["Chazut"];
+    public const string CurrentVersion = Build.Version;
     public SemanticVersioning.Version Version { get; init; } = new(CurrentVersion);
 #if SPT5
     public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
