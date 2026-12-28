@@ -22,6 +22,7 @@ static void Require(bool condition, string message)
         throw new InvalidDataException(message);
 }
 
+Require(!client.GetReferencedAssemblies().Any(a => a.Name == "Fika.Core"), "Fika must remain optional.");
 var json = Client("CardJson");
 var parse = json.GetMethod("ParseStamp", Static);
 object Stamp(string data) => parse.Invoke(null, new object[] { data });
@@ -35,6 +36,76 @@ Require(Encode(Stamp(serialized)) == serialized, "Card copy did not round-trip."
 Require(Stamp("null") == null && Stamp("{}") == null && Stamp("""{"c":42}""") == null, "Invalid card ID accepted.");
 Require(Encode(Stamp("""{"c":"test"}""")) == """{"c":"test","l":[]}""", "Absent layers or foils changed.");
 Console.WriteLine("PASS - Stamps, optional layers, invalid values and foil filtering");
+
+{
+    const string first = "100000000000000000000001", second = "100000000000000000000002";
+    const string tpl = "200000000000000000000001", other = "200000000000000000000002";
+    var registry = Client("CardRegistry");
+    var ids = (HashSet<string>)registry.GetField("CardIds", Static).GetValue(null);
+    var templates = (System.Collections.IDictionary)registry.GetField("Templates", Static).GetValue(null);
+    var copies = Client("CardCopies");
+    var stamps = (System.Collections.IDictionary)copies.GetField("Stamps", Static).GetValue(null);
+    var wire = Client("FikaCardData");
+    var write = wire.GetMethod("Encode", Static).CreateDelegate<Func<Dictionary<string, string>, byte[]>>();
+    var payload = wire.GetMethod("Payload", Static).CreateDelegate<Func<byte[], int, int, ReadOnlyMemory<byte>>>();
+    var apply = wire.GetMethod("Decode", Static).CreateDelegate<Action<ReadOnlyMemory<byte>, Dictionary<string, string>>>();
+    void Read(byte[] data, int offset, int length, Dictionary<string, string> expected) =>
+        apply(payload(data, offset, length), expected);
+    var items = new Dictionary<string, string> { [first] = tpl, [second] = tpl };
+    const string plain = """{"c":"abc","l":[]}""";
+    ids.Add("abc");
+    templates[tpl] = templates[other] = Activator.CreateInstance(Client("CardTemplate"));
+    copies.GetMethod("Set", Static).Invoke(null, [first, stamp]);
+    copies.GetMethod("Set", Static).Invoke(null, [second, Stamp(plain)]);
+    var packet = write(items);
+    var one = write(new() { [first] = tpl });
+    stamps.Clear(); // The receiving peer has no copies yet.
+    byte[] padded = [1, 2, 3, .. packet, 4, 5];
+    Read(padded, 3, padded.Length - 3, items);
+    Require(stamps.Count == 2 && Encode(stamps[first]) == serialized && Encode(stamps[second]) == plain,
+        "Two copies of the same card lost their distinct layers or foils.");
+    stamps.Clear();
+    Read(one, 0, one.Length, items);
+    Require(stamps.Count == 1 && Encode(stamps[first]) == serialized, "Leaked a copy outside the sent profile.");
+    stamps.Clear();
+
+    copies.GetMethod("Set", Static).Invoke(null, [first, Stamp(plain)]);
+    Read(one, 0, one.Length, items);
+    Require(Encode(stamps[first]) == plain, "Remote data replaced a known card.");
+    stamps.Clear();
+    Read(one, 0, one.Length, new() { [second] = tpl });
+    Read(one, 0, one.Length, new() { [first] = other });
+    ids.Remove("abc");
+    Read(one, 0, one.Length, items);
+    Require(stamps.Count == 0, "Accepted an unrelated item, wrong template or unknown card.");
+    ids.Add("abc");
+    Read(null, 0, 0, items);
+    Read(one, 0, 7, items);
+    Read(one, 0, one.Length - 1, items);
+    var invalid = one.ToArray();
+    invalid[0] ^= 0xff;
+    Read(invalid, 0, invalid.Length, items);
+    invalid = one.ToArray();
+    foreach (var size in new[] { -1, int.MaxValue })
+    {
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(4), size);
+        Read(invalid, 0, invalid.Length, items);
+    }
+    var broken = one.ToArray();
+    broken[8] = 0xff;
+    Read(broken, 0, broken.Length, items);
+    Read(one, -1, one.Length, items);
+    Read(one, 0, int.MaxValue, items);
+    var empty = write(items);
+    Require(empty.Length == 8 && BitConverter.ToInt32(empty, 4) == 0, "Missing empty marker for a reused profile buffer.");
+    empty.CopyTo(one, 0);
+    Read(one, 0, one.Length, items);
+    Require(stamps.Count == 0, "Accepted malformed or stale Fika data.");
+    ids.Remove("abc");
+    templates.Remove(tpl);
+    templates.Remove(other);
+    Console.WriteLine("PASS - Fika card variants, descriptor scope, invalid input and reused buffers");
+}
 
 var decode = json.GetMethod("DeserializeObject", Static);
 var index = decode.MakeGenericMethod(Client("ClientIndex")).Invoke(null, new object[]
@@ -75,7 +146,7 @@ if (args.Length >= 3 && args[2] != "-")
 
 // Read the plugin's target selectors without installing patches or calling Unity.
 int hooks = 0;
-foreach (var type in client.GetTypes().Where(t => t.BaseType?.Name == "ModulePatch"))
+foreach (var type in client.GetTypes().Where(t => t.BaseType?.Name == "ModulePatch" && t.DeclaringType != Client("FikaCardSync")))
 {
     var selector = type.GetMethod("GetTargetMethod", BindingFlags.Instance | BindingFlags.NonPublic);
     var target = (MethodInfo)selector.Invoke(RuntimeHelpers.GetUninitializedObject(type), null);

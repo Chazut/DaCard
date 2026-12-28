@@ -19,7 +19,11 @@ internal static class CardJson
             return null;
 
         using var document = JsonDocument.Parse(json);
-        var data = document.RootElement;
+        return ReadStamp(document.RootElement);
+    }
+
+    internal static CardStamp ReadStamp(JsonElement data)
+    {
         if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("c", out var id) ||
             id.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(id.GetString()))
             return null;

@@ -11,6 +11,7 @@ namespace DaCard.Client
     [BepInPlugin("com.guro.dacard", "DaCard", Build.Version)]
 #if SPT5
     [BepInDependency("com.sptushonka.core")]
+    [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BasePlugin
     {
         internal new static ManualLogSource Log;
@@ -25,6 +26,7 @@ namespace DaCard.Client
             ClassInjector.RegisterTypeInIl2Cpp<BinderInRaidError>();
             CardTextureUsage.RegisterTracker();
             Initialize();
+            FikaCardSync.Enable();
             ModulePatch.Summarise("DaCard");
         }
 #else

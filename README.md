@@ -14,6 +14,12 @@ Guro created DaCard and handed maintenance over to Chazut. DaCard 3.0.0 supports
 
 Keep the data folders for different SPT installations separate. To share a collection, export it in the dashboard and import the ZIP on the other installation.
 
+### Fika on SPT 5
+
+Use the same DaCard client build on the host, every player and the headless client. Install the DaCard server files and collections such as TTC on the shared SPT server. Each client needs access to the four DaCard bundles. If you start a headless client directly and see missing bundle errors, copy the server's `SPT_Runtime/user/mods/Guro-DaCard/bundles` folder to the same location on that client.
+
+Fika 3 profiles now carry the exact edition, layers and foil effects of cards in player and bot equipment. Mixing client builds can still leave cards without their variant data. Fika is optional for solo play.
+
 Example cards are a separate download: import them under **Collections**.
 
 ## Features

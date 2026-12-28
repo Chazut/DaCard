@@ -34,9 +34,16 @@ namespace DaCard.Client
 
         private static readonly ConcurrentDictionary<string, CardStamp> Stamps = new ConcurrentDictionary<string, CardStamp>();
 
-        public static CardStamp Get(Item item) => item != null && Stamps.TryGetValue(item.Id.ToString(), out var stamp) ? stamp : null;
+        public static CardStamp Get(Item item) => item == null ? null : GetById(item.Id.ToString());
+
+        internal static CardStamp GetById(string id) => Stamps.TryGetValue(id, out var stamp) ? stamp : null;
 
         public static void Set(string itemId, CardStamp stamp) => Stamps[itemId] = stamp;
+
+#if SPT5
+        // A remote profile may fill a missing copy, never replace one already read from the server.
+        internal static void RememberRemote(string itemId, CardStamp stamp) => Stamps.TryAdd(itemId, stamp);
+#endif
 
 #if !SPT5
         public static CardStamp Parse(JToken token)
